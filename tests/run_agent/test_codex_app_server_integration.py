@@ -71,6 +71,33 @@ class TestApiModeAccepted:
 
 
 class TestRunConversationCodexPath:
+    def test_codex_session_uses_terminal_cwd(self, monkeypatch, tmp_path):
+        captured = {}
+
+        def fake_init(self, *, cwd=None, **kwargs):
+            captured["cwd"] = cwd
+
+        def fake_run_turn(self, user_input: str, **kwargs):
+            return TurnResult(
+                final_text="ok",
+                projected_messages=[{"role": "assistant", "content": "ok"}],
+                turn_id="turn-cwd",
+                thread_id="thread-cwd",
+            )
+
+        monkeypatch.setenv("TERMINAL_CWD", str(tmp_path))
+        monkeypatch.setattr(CodexAppServerSession, "__init__", fake_init)
+        monkeypatch.setattr(CodexAppServerSession, "run_turn", fake_run_turn)
+        monkeypatch.setattr(
+            CodexAppServerSession, "ensure_started", lambda self: "thread-cwd"
+        )
+
+        agent = _make_codex_agent()
+        with patch.object(agent, "_spawn_background_review", return_value=None):
+            agent.run_conversation("where am i")
+
+        assert captured["cwd"] == str(tmp_path)
+
     def test_run_conversation_returns_codex_shape(self, fake_session):
         agent = _make_codex_agent()
         # No background review fork during tests

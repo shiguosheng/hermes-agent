@@ -8871,11 +8871,12 @@ class GatewayRunner(GatewayKanbanWatchersMixin):
                             {"role": "assistant", "content": response, "timestamp": ts}
                         )
                 else:
-                    # The agent already persisted these messages to SQLite via
-                    # _flush_messages_to_session_db(), so skip the DB write here
-                    # to prevent the duplicate-write bug (#860).  We still write
-                    # to JSONL for backward compatibility and as a backup.
-                    agent_persisted = self._session_db is not None
+                    # Skip the gateway DB write only when the agent reports it
+                    # actually flushed this turn. A truthy SessionDB alone is
+                    # not enough: proxy mode and some agent failure paths return
+                    # messages without writing them, and blindly skipping here
+                    # drops the transcript.
+                    agent_persisted = bool(agent_result.get("agent_db_persisted"))
                     # Attach the inbound platform message_id to the first user
                     # entry written this turn so platform-level quote-resolution
                     # (e.g. Yuanbao QuoteContextMiddleware's transcript fallback)
@@ -17748,6 +17749,11 @@ class GatewayRunner(GatewayKanbanWatchersMixin):
                 "model": _resolved_model,
                 "context_length": _context_length,
                 "session_id": effective_session_id,
+                "agent_db_persisted": bool(
+                    agent
+                    and getattr(agent, "_last_session_db_flush_count", 0) > 0
+                    and getattr(agent, "_last_session_db_flush_session_id", None) == effective_session_id
+                ),
                 "response_previewed": result.get("response_previewed", False),
                 "response_transformed": result.get("response_transformed", False),
             }

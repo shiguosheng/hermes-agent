@@ -251,6 +251,13 @@ def init_agent(
     """
     _install_safe_stdio()
 
+    try:
+        from agent.runtime_cwd import resolve_agent_cwd
+
+        agent.session_cwd = str(resolve_agent_cwd())
+    except Exception:
+        agent.session_cwd = os.getcwd()
+
     agent.model = model
     agent.max_iterations = max_iterations
     # Shared iteration budget — parent creates, children inherit.
@@ -1030,6 +1037,8 @@ def init_agent(
     agent._session_db = session_db
     agent._parent_session_id = parent_session_id
     agent._last_flushed_db_idx = 0  # tracks DB-write cursor to prevent duplicate writes
+    agent._last_session_db_flush_count = 0
+    agent._last_session_db_flush_session_id = None
     agent._session_db_created = False  # DB row deferred to run_conversation()
     agent._session_init_model_config = {
         "max_iterations": agent.max_iterations,

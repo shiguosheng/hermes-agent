@@ -381,6 +381,8 @@ def run_conversation(
     _install_safe_stdio()
 
     agent._ensure_db_session()
+    agent._last_session_db_flush_count = 0
+    agent._last_session_db_flush_session_id = None
 
     # Tell auxiliary_client what the live main provider/model are for
     # this turn. Used by tools whose behaviour depends on the active

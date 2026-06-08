@@ -62,12 +62,17 @@ class TestFlushDeduplication:
 
             rows = db.get_messages(agent.session_id)
             assert len(rows) == 2, f"Expected 2 messages, got {len(rows)}"
+            assert agent._last_session_db_flush_count == 2
+            assert agent._last_session_db_flush_session_id == agent.session_id
 
             # Second flush with SAME messages — should write 0 new messages
             agent._flush_messages_to_session_db(messages, conversation_history)
 
             rows = db.get_messages(agent.session_id)
             assert len(rows) == 2, f"Expected still 2 messages after second flush, got {len(rows)}"
+            # The counter is cumulative for the current run, so a later no-op
+            # flush must not erase the fact that this turn already wrote rows.
+            assert agent._last_session_db_flush_count == 2
 
     def test_flush_writes_incrementally(self):
         """Messages added between flushes are written exactly once."""
